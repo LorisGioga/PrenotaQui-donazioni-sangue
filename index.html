@@ -40,6 +40,7 @@
                     </button>
                     <div class="menu-panel" v-if="menuOpen" role="menu">
                         <button type="button" role="menuitem" @click="goMenu('home')">🏠 Home Prenotazioni</button>
+                        <button type="button" role="menuitem" @click="menuMyBookings()">👤 Le mie prenotazioni</button>
                         <a v-if="quickLinks.extra.url" role="menuitem" class="menu-link" :href="quickLinks.extra.url" target="_blank" rel="noopener" @click="menuOpen = false">🌐 {{ quickLinks.extra.label || 'Nostro sito web' }}</a>
                         <a v-if="quickLinks.referti.url" role="menuitem" class="menu-link" :href="quickLinks.referti.url" target="_blank" rel="noopener" @click="menuOpen = false">📄 Referti Online</a>
                         <a v-if="GUIDA_URL" role="menuitem" class="menu-link" :href="GUIDA_URL" target="_blank" rel="noopener" @click="menuOpen = false">📖 Guida all'uso del portale</a>
@@ -367,6 +368,50 @@
             </template>
         </div>
 
+        <!-- LE MIE PRENOTAZIONI: prenotazione attuale + storico -->
+        <div v-else-if="view==='myBookings'">
+            <h1 style="margin-bottom:30px">Le mie prenotazioni</h1>
+            <nav class="top-nav">
+                <div></div>
+                <div>
+                    <button @click="view='home'" class="btn-back">← Home</button>
+                </div>
+            </nav>
+
+            <p class="booking-check-label" style="margin-top:20px">Prenotazione attuale:</p>
+            <p v-if="myBookingsLoading" class="booking-note" style="margin-left:20px">Controllo in corso…</p>
+            <template v-else>
+                <div v-for="b in myUpcoming" :key="b.key" class="idonei-mine" style="margin-bottom:20px">
+                    <div class="idonei-mine-line booking-mine">
+                        <div class="bm-text">
+                            <p class="bm-row1">
+                                <strong>{{ b.label }}</strong>
+                            </p>
+                            <p class="bm-row2">
+                                <strong v-if="b.pos">Pos. {{ b.pos }}</strong>
+                                <span v-if="b.pos" class="bm-sep" aria-hidden="true"></span>
+                                <span class="mine-sub">{{ b.fascia }}</span>
+                            </p>
+                        </div>
+                    </div>
+                    <p class="booking-note">Se vuoi spostare o annullare la prenotazione contatta il Gruppo.</p>
+                    <button v-if="canCalendar(b.label, b.slotId)" type="button" class="btn-refresh no-print"
+                            @click="addToCalendar(b.label, b.slotId, b.pos)">📅 Aggiungi a Google Calendar</button>
+                </div>
+                <p v-if="!myUpcoming.length" class="booking-note" style="margin-left:20px">Non hai prenotazioni per le prossime date.</p>
+
+                <p class="booking-check-label" style="margin-top:40px">Storico:</p>
+                <ul v-if="myPast.length" class="history-list">
+                    <li v-for="b in myPast" :key="b.key" class="history-row">
+                        <span class="history-date">{{ b.label }}</span>
+                        <span class="history-sub">{{ b.fascia }}</span>
+                    </li>
+                </ul>
+                <p v-else class="booking-note" style="margin-left:20px">Nessuna prenotazione nello storico.</p>
+                <p class="booking-note" style="margin-left:20px">ℹ️ Lo storico mostra le date ancora presenti nel sistema.</p>
+            </template>
+        </div>
+
         <!-- AREA ADMIN: tutto in un'unica pagina -->
         <div v-else-if="view==='adminPage' && isAdmin" class="admin-page">
             <h1 class="main-title">Area Riservata</h1>
@@ -384,16 +429,18 @@
                 <p class="admin-note">Scrivi giorno, mese e anno (es. «Sabato 17 Gennaio 2027»): le date passate si segnano da sole come «Conclusa».</p>
 
                 <div v-for="s in sessions" :key="s.key" class="admin-date">
+                    <span class="lock-badge" :class="s.blocked ? 'lock-red' : 'lock-green'">{{ s.blocked ? '🔴 Prenotazioni chiuse' : '🟢 Prenotazioni aperte' }}</span>
                     <input class="text-input" :value="s.label" @change="e => updatePageName(s.key, e.target.value)" aria-label="Data della donazione">
-                    <label class="admin-check"><input type="checkbox" v-model="blocks[s.key]" @change="updateBlock(s.key)"> Prenotazioni bloccate (per gli utenti)</label>
+                    <label class="admin-check" :class="s.blocked ? 'check-red' : 'check-green'"><input type="checkbox" v-model="blocks[s.key]" @change="updateBlock(s.key)"> Prenotazioni bloccate (per gli utenti)</label>
                     <p class="admin-idonei-line">
-                        Lista idonei: <strong>{{ (idoneiAllCount(s.key)) }}</strong> persone
+                        Lista idonei: <strong>{{ (idoneiAllCount(s.key)) }}</strong> persone<span v-if="idoneiAllCount(s.key) && idoneiInfo[s.key]" class="admin-idonei-date"> (caricata il {{ formatDate(idoneiInfo[s.key]) }})</span>
                     </p>
+                    <p class="admin-posti">Prenotazioni disponibili: <strong>{{ postiLiberiData(s.key) }}/{{ postiTotali }}</strong></p>
                     <div class="admin-buttons">
-                        <button type="button" @click="importExcelIdonei(s.key)">Carica lista idonei (Excel)</button>
-                        <button type="button" class="reset" v-if="idoneiAllCount(s.key)" @click="resetIdoneiList(s.key)">Cancella lista</button>
-                        <button type="button" @click="adminOpenBookings(s.key)">Gestisci prenotazioni</button>
-                        <button type="button" class="reset" @click="removePage(s.key)">Rimuovi data</button>
+                        <button type="button" @click="importExcelIdonei(s.key)">📄 Carica lista idonei</button>
+                        <button type="button" class="reset" v-if="idoneiAllCount(s.key)" @click="resetIdoneiList(s.key)">📄 Cancella lista</button>
+                        <button type="button" class="btn-dark" @click="adminOpenBookings(s.key)"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Gestisci prenotazioni</button>
+                        <button type="button" class="reset" @click="removePage(s.key)">❌ Rimuovi data</button>
                     </div>
                 </div>
                 <p v-if="!sessions.length" class="admin-note">Nessuna data inserita.</p>
@@ -478,28 +525,26 @@
                 <span :contenteditable="isAdmin" @blur="isAdmin && updatePageName(view, $event.target.innerText)">{{ pageNames[view] }}</span>
             </h2>
             
-            <!-- La tua prenotazione: letta dal database in questo momento -->
-            <template v-if="!isAdmin">
+            <!-- La tua prenotazione: compare solo se esiste già (letta dal database in questo momento) -->
+            <template v-if="!isAdmin && bookingsLoaded && miaPrenotazione">
                 <p class="booking-check-label">La tua prenotazione:</p>
                 <div class="idonei-mine">
-                    <p v-if="!bookingsLoaded" class="idonei-mine-line my-booking-wait">Controllo in corso…</p>
-                    <template v-else-if="miaPrenotazione">
-                        <div class="idonei-mine-line booking-mine">
-                            <div class="bm-text">
-                                <p class="bm-row1">
-                                    <strong>{{ user.matricola }} <span class="nome-cap">{{ (user.lastName + ' ' + user.firstName).toLowerCase() }}</span></strong>
-                                    <span class="mine-sub">risulta prenotato</span>
-                                </p>
-                                <p class="bm-row2">
-                                    <strong>Pos. {{ miaPrenotazione.pos }}</strong>
-                                    <span class="bm-sep" aria-hidden="true"></span>
-                                    <span class="mine-sub">{{ miaPrenotazione.fascia }}</span>
-                                </p>
-                            </div>
+                    <div class="idonei-mine-line booking-mine">
+                        <div class="bm-text">
+                            <p class="bm-row1">
+                                <strong>{{ user.matricola }} <span class="nome-cap">{{ (user.lastName + ' ' + user.firstName).toLowerCase() }}</span></strong>
+                                <span class="mine-sub">risulta prenotato</span>
+                            </p>
+                            <p class="bm-row2">
+                                <strong>Pos. {{ miaPrenotazione.pos }}</strong>
+                                <span class="bm-sep" aria-hidden="true"></span>
+                                <span class="mine-sub">{{ miaPrenotazione.fascia }}</span>
+                            </p>
                         </div>
-                        <p class="booking-note">Se vuoi spostare o annullare la prenotazione contatta il Gruppo.</p>
-                    </template>
-                    <p v-else class="idonei-mine-line my-booking-none">Non risulti ancora prenotato per questa data.</p>
+                    </div>
+                    <p class="booking-note">Se vuoi spostare o annullare la prenotazione contatta il Gruppo.</p>
+                    <button v-if="canCalendar(pageNames[view], miaPrenotazione.slotId)" type="button" class="btn-refresh no-print"
+                            @click="addToCalendar(pageNames[view], miaPrenotazione.slotId, miaPrenotazione.pos)">📅 Aggiungi a Google Calendar</button>
                 </div>
             </template>
 
@@ -544,11 +589,13 @@
             <p>&nbsp;&nbsp;&nbsp;</p>
              
             <div v-if="isAdmin" class="admin-actions">
-                <button class="reset" @click="resetAll()">Resetta Tutto</button>
-                <button @click="exportExcel()">Scarica Excel</button>
-                <button @click="importExcel()">Carica Excel</button>
+                <button class="reset" @click="resetAll()">🗑 Resetta Tutto</button>
+                <button class="btn-dark" @click="exportExcel()"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Scarica Excel</button>
+                <button @click="importExcel()">📤 Carica Excel</button>
                 <input type="file" ref="fileInput" @change="handleFileUpload" style="display:none" />
             </div>
+            <p>&nbsp;&nbsp;&nbsp;</p>
+            <p v-if="isAdmin" class="admin-posti">Posti ancora disponibili: <strong>{{ postiLiberiAperta }}/{{ postiTotali }}</strong></p>
 
             <!-- Telefono: una scheda compatta per ogni fascia -->
             <!-- Elenco prenotazioni a tendina (come nella pagina idonei) -->

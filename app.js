@@ -82,6 +82,9 @@ createApp({
     const blocks = reactive({});
     const newPageName = vueRef('');
     const idoneiAll = reactive({});          // liste idonei: una per ogni data (chiave = chiave della data)
+    const idoneiInfo = reactive({});         // quando è stata caricata la lista di ogni data (timestamp)
+    const occupatiPerData = reactive({});    // solo admin: prenotazioni nelle 8 fasce (Riserve escluse), per ogni data
+    const formatDate = ts => ts ? new Date(ts).toLocaleDateString('it-IT', { day:'2-digit', month:'2-digit', year:'numeric' }) : '';
     const idoneiTarget = vueRef(null);       // data a cui si sta caricando una lista Excel
     const fileInputIdonei = vueRef(null);
     const MAX_DATE = 10;                     // numero massimo di date di donazione
@@ -252,6 +255,7 @@ createApp({
         const dati = s.val() || {};
         replaceKeys(idoneiAll, Object.fromEntries(Object.entries(dati).map(([k, v]) => [k, toArray(v)])));
       });
+      on('idoneiInfo', s => replaceKeys(idoneiInfo, s.val()));
       on('medicoEmail', s => { medicoEmail.value = s.val() || ''; });
       on('donationPlace', s => { donationPlace.value = s.val() || ''; });
       on('footerContacts', s => { replaceKeys(footerContacts, s.val() || { email:'', phone:'', whatsapp:'', address:'', website:'' }); });
@@ -266,7 +270,28 @@ createApp({
       });
     }
 
+    // Solo admin: conta le prenotazioni di tutte le date (gli utenti normali non scaricano questi dati)
+    let unsubAdminCounts = null;
+    function startAdminCounts() {
+      if (unsubAdminCounts) return;
+      unsubAdminCounts = onValue(ref(db, 'prenotazioni'), s => {
+        const dati = s.val() || {};
+        replaceKeys(occupatiPerData, Object.fromEntries(Object.entries(dati).map(([k, v]) =>
+          [k, Object.values(v || {}).filter(b => b && b.slot !== 8).length])));
+      }, err => console.warn('Lettura prenotazioni non riuscita:', err && err.code));
+    }
+    function stopAdminCounts() {
+      if (unsubAdminCounts) { try { unsubAdminCounts(); } catch (e) {} unsubAdminCounts = null; }
+      replaceKeys(occupatiPerData, {});
+    }
+    const postiTotali = computed(() => seatsPerSlot.value * 8);
+    const postiLiberiData = key => Math.max(0, postiTotali.value - (occupatiPerData[key] || 0));
+    // Pagina prenotazioni aperta: posti liberi nelle 8 fasce (Riserve escluse)
+    const postiLiberiAperta = computed(() =>
+      slots.filter(s => s.id !== 8).reduce((t, s) => t + Math.max(0, remaining(s)), 0));
+
     function stopListeners() {
+      stopAdminCounts();
       unsubs.forEach(u => { try { u(); } catch (e) { /* già chiuso */ } });
       unsubs = [];
     }
@@ -546,7 +571,7 @@ createApp({
       for (const s of slots) {
         const lista = bookingsBySlot[s.id] || [];
         const i = lista.findIndex(x => String(x.matricola) === String(user.matricola));
-        if (i >= 0) return { fascia: s.id === 8 ? 'Riserve' : s.label, key: lista[i].key, pos: posNumber(s, i) };
+        if (i >= 0) return { fascia: s.id === 8 ? 'Riserve' : s.label, slotId: s.id, key: lista[i].key, pos: posNumber(s, i) };
       }
       return null;
     });
@@ -555,6 +580,82 @@ createApp({
     const giaPrenotato = computed(() => !isAdmin.value && !!miaPrenotazione.value);
     // Utente normale non presente nella lista idonei della data scelta: il pulsante Avanti si disattiva
     const nonIdoneo = computed(() => !isAdmin.value && !mioIdoneo.value);
+
+    // ---- Google Calendar ----
+    // Orari della fascia (Riserve: tutta la mattinata)
+    function slotTimes(slotId) {
+      const m = String((slots.find(s => s.id === slotId) || {}).label || '').match(/(\d{2}:\d{2})\s*[–-]\s*(\d{2}:\d{2})/);
+      return m ? [m[1], m[2]] : ['07:50', '11:00'];
+    }
+    // Link "aggiungi evento" di Google Calendar. null se la data non ha il giorno (es. solo "Gennaio 2027")
+    function calendarUrl(dateLabel, slotId, pos) {
+      const m = String(dateLabel || '').toLowerCase().match(/(\d{1,2})\s+([a-zà]{3,})\.?\s+(\d{4})/);
+      if (!m) return null;
+      const mese = mesiIt.findIndex(x => x.startsWith(m[2]));
+      if (mese < 0) return null;
+      const [inizio, fine] = slotTimes(slotId);
+      const ymd = `${m[3]}${String(mese + 1).padStart(2, '0')}${String(m[1]).padStart(2, '0')}`;
+      const fmt = h => `${ymd}T${h.replace(':', '')}00`;
+      const slot = slots.find(s => s.id === slotId);
+      const fascia = slotId === 8 ? 'Riserve' : (slot ? slot.label : '');
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: 'Donazione di sangue FIDAS',
+        dates: `${fmt(inizio)}/${fmt(fine)}`,
+        details: `Prenotazione PrenotaQui - ${fascia}${pos ? ' (posto n. ' + pos + ')' : ''}.`,
+        location: donationPlace.value || '',
+        ctz: 'Europe/Rome'
+      });
+      return 'https://calendar.google.com/calendar/render?' + params.toString();
+    }
+    const canCalendar = (dateLabel, slotId) => !!calendarUrl(dateLabel, slotId);
+    function addToCalendar(dateLabel, slotId, pos) {
+      const url = calendarUrl(dateLabel, slotId, pos);
+      if (!url) {
+        showAlert('Per questa data non è indicato il giorno preciso: non posso creare l\'evento.');
+        return;
+      }
+      window.open(url, '_blank', 'noopener');
+    }
+
+    // ---- Pagina "Le mie prenotazioni": prenotazione attuale + storico ----
+    const myBookings = vueRef([]);
+    const myBookingsLoading = vueRef(false);
+    async function loadMyBookings() {
+      if (!user.matricola || !auth.currentUser) { myBookings.value = []; return; }
+      myBookingsLoading.value = true;
+      try {
+        const risultati = await Promise.all(sessions.value.map(async s => {
+          try {
+            const snap = await get(ref(db, `prenotazioni/${s.key}`));
+            const lista = snap.val() ? Object.values(snap.val()) : [];
+            const mia = lista.find(b => String(b.matricola) === String(user.matricola));
+            if (!mia) return null;
+            const sId = mia.slot;
+            const idx = lista.filter(b => b.slot === sId).indexOf(mia);
+            const slot = slots.find(x => x.id === sId);
+            return {
+              key: s.key, label: s.label, data: s.data, passata: s.passata,
+              slotId: sId, fascia: sId === 8 ? 'Riserve' : (slot ? slot.label : ''),
+              pos: slot ? posNumber(slot, idx) : null
+            };
+          } catch (e) {
+            console.warn('Lettura prenotazioni non riuscita:', s.key, e && e.code);
+            return null;
+          }
+        }));
+        myBookings.value = risultati.filter(Boolean);
+      } finally {
+        myBookingsLoading.value = false;
+      }
+    }
+    const myUpcoming = computed(() => myBookings.value.filter(b => !b.passata));
+    const myPast = computed(() => myBookings.value.filter(b => b.passata).sort((x, y) => (y.data || 0) - (x.data || 0)));
+    function menuMyBookings() {
+      menuOpen.value = false;
+      view.value = 'myBookings';
+      loadMyBookings();
+    }
 
     // MODIFICA: Admin bypass anche nella prenotazione
     // Il pulsante Prenota non parte due volte se si tocca in fretta
@@ -655,7 +756,14 @@ createApp({
         booking.matricola = '';
         booking.slot = null;
 
-        await showAlert(`Prenotazione registrata e verificata nel database: ${slotScelto.id === 8 ? 'Riserve' : slotScelto.label}, ${pageNames[user.pageChoice]}.`);
+        const riepilogo = `Prenotazione registrata e verificata nel database: ${slotScelto.id === 8 ? 'Riserve' : slotScelto.label}, ${pageNames[user.pageChoice]}.`;
+        const dataLabel = pageNames[user.pageChoice];
+        if (!isAdmin.value && canCalendar(dataLabel, slotId)) {
+          const aggiungi = await showConfirm(riepilogo + '\n\nVuoi aggiungerla a Google Calendar?', 'Prenotazione effettuata');
+          if (aggiungi) addToCalendar(dataLabel, slotId);
+        } else {
+          await showAlert(riepilogo);
+        }
 
       } catch (error) {
         console.error("Errore durante la prenotazione:", error);
@@ -684,6 +792,7 @@ createApp({
         const s = await get(ref(db, `admins/${auth.currentUser.uid}`));
         if (s.val() === true) {
           isAdmin.value = true;
+          startAdminCounts();
           await showAlert('Accesso Admin effettuato');
         } else {
           await showAlert('Questo account non è abilitato come amministratore.');
@@ -696,6 +805,7 @@ createApp({
 
     async function exitAdmin() { 
       isAdmin.value=false; 
+      stopAdminCounts();
       await showAlert('Uscito Area Riservata'); 
     }
 
@@ -795,6 +905,7 @@ createApp({
         try {
           await remove(ref(db, `prenotazioni/${key}`));
           await remove(ref(db, `idonei/${key}`));
+          await remove(ref(db, `idoneiInfo/${key}`)).catch(() => {});
           await remove(ref(db, `blocks/${key}`));
           await remove(ref(db, `pageNames/${key}`));
           await showAlert(`Data "${pageName}" eliminata.`);
@@ -1044,6 +1155,8 @@ createApp({
 
           if (newList.length > 0) {
             await set(ref(db, `idonei/${idoneiTarget.value}`), newList);
+            // data di caricamento (se le regole del database non lo permettono, la lista resta caricata lo stesso)
+            try { await set(ref(db, `idoneiInfo/${idoneiTarget.value}`), Date.now()); } catch (e) { console.warn('Data di caricamento non salvata:', e && e.code); }
             await showAlert(`Importazione completata per «${pageNames[idoneiTarget.value] || ''}»! ${newList.length} persone idonee caricate. ${rowErrors > 0 ? `Attenzione: ${rowErrors} righe con errori non importate.` : ''}`);
           } else {
             await showAlert(`Nessun dato valido trovato nel file Excel. ${rowErrors > 0 ? `(${rowErrors} righe con errori nel formato)` : ''} Assicurati che il file abbia almeno le colonne: Matricola, Nome.`);
@@ -1063,6 +1176,7 @@ createApp({
       if(confirmed){
         try {
           await remove(ref(db, `idonei/${key}`));
+          await remove(ref(db, `idoneiInfo/${key}`)).catch(() => {});
           await showAlert('Lista persone idonee cancellata.');
         } catch (e) {
           console.error("Errore resetIdoneiList:", e);
@@ -1075,6 +1189,7 @@ createApp({
       view, GUIDA_URL, showPwd, menuOpen, goMenu, menuAdmin, menuExitAdmin, user, booking, slots, bookingsBySlot, seatsPerSlot, pageNames, texts, blocks, isAdmin, newPageName,
       sessions, sessionsAccessibili, MAX_DATE, chooseDate, adminOpenBookings, menuDate,
       idoneiList, idoneiAllCount, fileInputIdonei, isRegistering,
+      postiTotali, postiLiberiData, postiLiberiAperta, idoneiInfo, formatDate, myBookings, myBookingsLoading, myUpcoming, myPast, menuMyBookings, addToCalendar, canCalendar,
       mioIdoneo, miaPrenotazione, giaPrenotato, nonIdoneo, bookingsLoaded, medicoEmail, donationPlace, footerContacts,
       showPrivacy, quickLinks, updateQuickLink, socialLinks, updateSocialLink,
       isBooking, remaining, posNumber, slotPieno, slotMenuOpen, dateMenuOpen, slotScelta, toggleSlotMenu, toggleDateMenu, pickSlot, pickDate,
