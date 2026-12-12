@@ -581,6 +581,45 @@ createApp({
     // Utente normale non presente nella lista idonei della data scelta: il pulsante Avanti si disattiva
     const nonIdoneo = computed(() => !isAdmin.value && !mioIdoneo.value);
 
+    // ---- Storico donazioni: resta salvato anche se la data viene rimossa ----
+    // Percorso: storico/{matricola}/{chiave data}
+    function dataTs(key) {
+      const s = sessions.value.find(x => x.key === key);
+      return s && s.data ? s.data.getTime() : null;
+    }
+    function recordStorico(key, nome, slotId, pos) {
+      const slot = slots.find(x => x.id === slotId);
+      const r = {
+        data: String(pageNames[key] || ''),
+        fascia: slotId === 8 ? 'Riserve' : (slot ? slot.label : ''),
+        slot: slotId,
+        name: nome || ''
+      };
+      if (pos) r.pos = pos;
+      const ts = dataTs(key);
+      if (ts) r.ts = ts;
+      return r;
+    }
+
+    // ---- Admin: storico di un donatore ----
+    const storicoMatricola = vueRef('');
+    const storicoRisultati = vueRef(null);   // null = nessuna ricerca; [] = nessun risultato
+    const storicoCercato = vueRef('');
+    async function searchStorico() {
+      const m = String(storicoMatricola.value || '').trim();
+      if (!m) { await showAlert('Scrivi la matricola da cercare.'); return; }
+      try {
+        const st = await get(ref(db, `storico/${m}`));
+        storicoCercato.value = m;
+        storicoRisultati.value = Object.entries(st.val() || {})
+          .map(([key, v]) => ({ key, label: v.data, fascia: v.fascia, pos: v.pos || null, name: v.name || '', ts: v.ts || 0 }))
+          .sort((x, y) => (y.ts || 0) - (x.ts || 0));
+      } catch (e) {
+        console.error('Errore ricerca storico:', e);
+        await showAlert('Errore nella ricerca dello storico: ' + (e && e.message ? e.message : e));
+      }
+    }
+
     // ---- Google Calendar ----
     // Orari della fascia (Riserve: tutta la mattinata)
     function slotTimes(slotId) {
@@ -620,6 +659,7 @@ createApp({
 
     // ---- Pagina "Le mie prenotazioni": prenotazione attuale + storico ----
     const myBookings = vueRef([]);
+    const myStorico = vueRef([]);
     const myBookingsLoading = vueRef(false);
     async function loadMyBookings() {
       if (!user.matricola || !auth.currentUser) { myBookings.value = []; return; }
@@ -645,12 +685,23 @@ createApp({
           }
         }));
         myBookings.value = risultati.filter(Boolean);
+        try {
+          const st = await get(ref(db, `storico/${user.matricola}`));
+          myStorico.value = Object.entries(st.val() || {}).map(([key, v]) => ({ key, label: v.data, fascia: v.fascia, pos: v.pos || null, ts: v.ts || 0 }));
+        } catch (e) { myStorico.value = []; console.warn('Storico non letto:', e && e.code); }
       } finally {
         myBookingsLoading.value = false;
       }
     }
     const myUpcoming = computed(() => myBookings.value.filter(b => !b.passata));
-    const myPast = computed(() => myBookings.value.filter(b => b.passata).sort((x, y) => (y.data || 0) - (x.data || 0)));
+    // Storico: date passate (dalle prenotazioni ancora presenti + dal nodo storico, anche di date rimosse)
+    const myPast = computed(() => {
+      const ora = Date.now();
+      const mappa = {};
+      myStorico.value.filter(v => !v.ts || v.ts < ora).forEach(v => { mappa[v.key] = v; });
+      myBookings.value.filter(b => b.passata).forEach(b => { mappa[b.key] = { key: b.key, label: b.label, fascia: b.fascia, pos: b.pos, ts: b.data ? b.data.getTime() : 0 }; });
+      return Object.values(mappa).sort((x, y) => (y.ts || 0) - (x.ts || 0));
+    });
     function menuMyBookings() {
       menuOpen.value = false;
       view.value = 'myBookings';
@@ -748,6 +799,13 @@ createApp({
 
         await set(ref(db, `${percorso}/${nuovaKey}`), record);
 
+        // Storico: se non si riesce a salvare, la prenotazione resta valida lo stesso
+        try {
+          const nelloSlot = lista.filter(x => x.slot === slotId).length;
+          await set(ref(db, `storico/${matricolaToCheck}/${user.pageChoice}`),
+            recordStorico(user.pageChoice, nome, slotId, slotId * seatsPerSlot.value + nelloSlot + 1));
+        } catch (e) { console.warn('Storico non salvato:', e && e.code); }
+
         // Controllo: la prenotazione deve esistere davvero nel database
         const verifica = await get(ref(db, `${percorso}/${nuovaKey}`));
         if (!verifica.exists()) throw new Error('La prenotazione non risulta salvata nel database. Riprova.');
@@ -757,13 +815,7 @@ createApp({
         booking.slot = null;
 
         const riepilogo = `Prenotazione registrata e verificata nel database: ${slotScelto.id === 8 ? 'Riserve' : slotScelto.label}, ${pageNames[user.pageChoice]}.`;
-        const dataLabel = pageNames[user.pageChoice];
-        if (!isAdmin.value && canCalendar(dataLabel, slotId)) {
-          const aggiungi = await showConfirm(riepilogo + '\n\nVuoi aggiungerla a Google Calendar?', 'Prenotazione effettuata');
-          if (aggiungi) addToCalendar(dataLabel, slotId);
-        } else {
-          await showAlert(riepilogo);
-        }
+        await showAlert(riepilogo);
 
       } catch (error) {
         console.error("Errore durante la prenotazione:", error);
@@ -1007,7 +1059,9 @@ createApp({
       const confirmed = await showConfirm('Confermi cancellazione prenotazione?');
       if(confirmed){
         try {
+          const trovata = Object.values(bookingsBySlot).flat().find(b => b.key === key);
           await remove(ref(db,`prenotazioni/${user.pageChoice}/${key}`));
+          if (trovata) await remove(ref(db, `storico/${trovata.matricola}/${user.pageChoice}`)).catch(() => {});
         } catch (e) {
           console.error("Errore removeBooking:", e);
         }
@@ -1018,7 +1072,10 @@ createApp({
       const confirmed = await showConfirm('ATTENZIONE: Questa operazione cancellerà TUTTE le prenotazioni per questa pagina. Confermi reset?');
       if(confirmed){
         try {
+          const daTogliere = {};
+          Object.values(bookingsBySlot).flat().forEach(b => { daTogliere[`storico/${b.matricola}/${user.pageChoice}`] = null; });
           await remove(ref(db,`prenotazioni/${user.pageChoice}`));
+          if (Object.keys(daTogliere).length) await update(ref(db), daTogliere).catch(() => {});
         } catch (e) {
           console.error("Errore resetAll:", e);
         }
@@ -1062,8 +1119,11 @@ createApp({
           const confirmed = await showConfirm('ATTENZIONE: Importando, sovrascriverai TUTTE le prenotazioni attuali per questa pagina. Confermi carica?');
           
           if(confirmed){
+            const vecchi = {};
+            Object.values(bookingsBySlot).flat().forEach(b => { vecchi[`storico/${b.matricola}/${user.pageChoice}`] = null; });
             await remove(ref(db,`prenotazioni/${user.pageChoice}`));
             const updates = {};
+            const conteggio = {};
             let rowErrors = 0;
             rows.forEach(r=>{
               const slotObj=slots.find(s=>(s.id===8?'Riserve':s.label)===r.Fascia);
@@ -1071,6 +1131,8 @@ createApp({
                 const newKey = push(ref(db,`prenotazioni/${user.pageChoice}`)).key;
                 if (newKey) {
                   updates[newKey] = { name:r.Nome, matricola:r.Matricola, slot:slotObj.id };
+                  const n = conteggio[slotObj.id] = (conteggio[slotObj.id] || 0) + 1;
+                  vecchi[`storico/${r.Matricola}/${user.pageChoice}`] = recordStorico(user.pageChoice, r.Nome, slotObj.id, slotObj.id * seatsPerSlot.value + n);
                 } else {
                   console.warn("Impossibile generare chiave per riga importata:", r);
                   rowErrors++;
@@ -1083,6 +1145,7 @@ createApp({
 
             if (Object.keys(updates).length > 0) {
               await set(ref(db,`prenotazioni/${user.pageChoice}`), updates);
+              try { await update(ref(db), vecchi); } catch (e) { console.warn('Storico non aggiornato:', e && e.code); }
               await showAlert(`Importazione Excel completata con successo! ${rowErrors > 0 ? `Attenzione: ${rowErrors} righe con errori o incomplete non sono state importate.` : ''}`);
             } else {
               await showAlert(`Nessun dato valido trovato nel file Excel da importare. ${rowErrors > 0 ? `(${rowErrors} righe con errori nel formato)` : ''}`);
@@ -1189,6 +1252,7 @@ createApp({
       view, GUIDA_URL, showPwd, menuOpen, goMenu, menuAdmin, menuExitAdmin, user, booking, slots, bookingsBySlot, seatsPerSlot, pageNames, texts, blocks, isAdmin, newPageName,
       sessions, sessionsAccessibili, MAX_DATE, chooseDate, adminOpenBookings, menuDate,
       idoneiList, idoneiAllCount, fileInputIdonei, isRegistering,
+      storicoMatricola, storicoRisultati, storicoCercato, searchStorico,
       postiTotali, postiLiberiData, postiLiberiAperta, idoneiInfo, formatDate, myBookings, myBookingsLoading, myUpcoming, myPast, menuMyBookings, addToCalendar, canCalendar,
       mioIdoneo, miaPrenotazione, giaPrenotato, nonIdoneo, bookingsLoaded, medicoEmail, donationPlace, footerContacts,
       showPrivacy, quickLinks, updateQuickLink, socialLinks, updateSocialLink,

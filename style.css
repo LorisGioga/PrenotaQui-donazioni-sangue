@@ -2160,6 +2160,7 @@ details.idonei-details[open] .when-closed {
 }
 
 .admin-date {
+    position: relative;
     margin: 42px 0;
     padding: 16px;
     background: #f7f9fc;
@@ -2190,7 +2191,9 @@ details.idonei-details[open] .when-closed {
 .admin-buttons {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
 }
 
 .admin-buttons button {
@@ -3159,7 +3162,162 @@ button.btn-dark:hover {
 
 /* Posti disponibili (admin) */
 .admin-posti {
-    margin: 8px 0px 12px 0px;
+    margin: 15px 0;
     font-size: 1.2em;
     color: var(--fidas-dark);
+}
+
+/* Le mie prenotazioni: Calendar a sinistra, Home a destra */
+.my-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 10px 0 0;
+}
+
+.my-actions > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+/* ===== Admin: X cerchiata per eliminare la data (in alto a destra) ===== */
+.admin-date button.date-remove {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 4px;
+    background: transparent !important;
+    color: #9ca3af;
+    border-radius: 999px !important;
+    box-shadow: none;
+    transform: none;
+    line-height: 0;
+}
+
+.admin-date button.date-remove:hover,
+.admin-date button.date-remove:focus-visible {
+    color: var(--fidas-red);
+    box-shadow: none;
+    transform: none;
+    outline: none;
+}
+
+.date-remove-label {
+    display: none;
+    padding: 4px 10px;
+    background: var(--fidas-red);
+    color: #fff;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.admin-date button.date-remove:hover .date-remove-label,
+.admin-date button.date-remove:focus-visible .date-remove-label {
+    display: inline-block;
+}
+
+/* ===== Admin: riquadro "Lista idonei" con Carica / Cancella ===== */
+.btn-group {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px 12px;
+    background: #dfe4e9;
+    border: 1px solid #b0b7c0;
+    border-radius: 12px;
+}
+
+.btn-group-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: center;
+    color: #090a0c;
+}
+
+/* Carica e Cancella: stessa larghezza (affiancati su desktop, uno sotto l'altro su telefono) */
+.btn-group-row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 8px;
+}
+
+.btn-group-row button {
+    width: 100%;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+@media screen and (max-width: 600px) {
+    .admin-buttons {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .btn-group {
+        display: flex;
+    }
+
+    .btn-group-row {
+        grid-auto-flow: row;
+        grid-auto-columns: auto;
+    }
+
+    .admin-buttons > button.btn-dark {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        align-self: center;   /* con una larghezza ridotta resta al centro */
+        width: 90%;
+        text-align: center;
+    }
+}
+
+.btn-group-row button.reset {
+    float: none;
+}
+
+/* ===== Menu: titoli in grassetto e Area Riservata ben distinta ===== */
+.menu-panel .menu-title {
+    font-weight: 800;
+}
+
+.menu-admin {
+    margin: 10px 2px 4px;
+    padding: 6px;
+    background: #fff4e0;
+    border: 2px solid var(--fidas-orange);
+    border-radius: 12px;
+}
+
+.menu-admin .menu-title.menu-admin-title {
+    color: #b45309;
+    font-weight: 800;
+}
+
+.menu-panel .menu-admin button {
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.menu-panel .menu-admin button.menu-admin-main {
+    font-weight: 800;
+}
+
+.menu-panel .menu-admin button:hover,
+.menu-panel .menu-admin button:focus-visible {
+    background: rgba(255,152,0,0.2);
+    color: #7c2d12;
 }

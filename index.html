@@ -56,14 +56,14 @@
 
                         <div class="menu-sep"></div>
                         <button v-if="!isAdmin" type="button" role="menuitem" @click="menuAdmin()">🔒 Area Riservata</button>
-                        <template v-else>
-                            <div class="menu-title">Area Riservata</div>
-                            <button type="button" role="menuitem" @click="goMenu('adminPage')">⚙️ Impostazioni: date, liste idonei, testi</button>
+                        <div v-else class="menu-admin">
+                            <div class="menu-title menu-admin-title">Area Riservata</div>
+                            <button type="button" role="menuitem" class="menu-admin-main" @click="goMenu('adminPage')">⚙️ Impostazioni: date, liste idonei, testi</button>
                             <template v-for="s in sessions" :key="'p-' + s.key">
                                 <button type="button" role="menuitem" @click="menuDate('prenotazioni', s.key)">📝 Prenotazioni: {{ s.label }}</button>
                             </template>
                             <button type="button" role="menuitem" @click="menuExitAdmin()">🚪 Esci dall'area riservata</button>
-                        </template>
+                        </div>
                     </div>
                 </div>
                 <button type="button" class="header-exit" @click="logout()">Esci</button>
@@ -371,13 +371,6 @@
         <!-- LE MIE PRENOTAZIONI: prenotazione attuale + storico -->
         <div v-else-if="view==='myBookings'">
             <h1 style="margin-bottom:30px">Le mie prenotazioni</h1>
-            <nav class="top-nav">
-                <div></div>
-                <div>
-                    <button @click="view='home'" class="btn-back">← Home</button>
-                </div>
-            </nav>
-
             <p class="booking-check-label" style="margin-top:20px">Prenotazione attuale:</p>
             <p v-if="myBookingsLoading" class="booking-note" style="margin-left:20px">Controllo in corso…</p>
             <template v-else>
@@ -395,10 +388,17 @@
                         </div>
                     </div>
                     <p class="booking-note">Se vuoi spostare o annullare la prenotazione contatta il Gruppo.</p>
-                    <button v-if="canCalendar(b.label, b.slotId)" type="button" class="btn-refresh no-print"
-                            @click="addToCalendar(b.label, b.slotId, b.pos)">📅 Aggiungi a Google Calendar</button>
                 </div>
                 <p v-if="!myUpcoming.length" class="booking-note" style="margin-left:20px">Non hai prenotazioni per le prossime date.</p>
+
+                <!-- Calendar a sinistra, Home a destra (come Indietro / Prenota nelle altre pagine) -->
+                <div class="my-actions no-print">
+                    <div>
+                        <button v-for="b in myUpcoming.filter(x => canCalendar(x.label, x.slotId))" :key="'cal-' + b.key" type="button" class="btn-refresh"
+                                @click="addToCalendar(b.label, b.slotId, b.pos)">📅 Aggiungi a Google Calendar</button>
+                    </div>
+                    <button type="button" class="btn-back" @click="view='home'">← Home</button>
+                </div>
 
                 <p class="booking-check-label" style="margin-top:40px">Storico:</p>
                 <ul v-if="myPast.length" class="history-list">
@@ -408,7 +408,7 @@
                     </li>
                 </ul>
                 <p v-else class="booking-note" style="margin-left:20px">Nessuna prenotazione nello storico.</p>
-                <p class="booking-note" style="margin-left:20px">ℹ️ Lo storico mostra le date ancora presenti nel sistema.</p>
+                <p class="booking-note" style="margin-left:20px">ℹ️ Lo storico si riempie con le prenotazioni fatte da ora in poi.</p>
             </template>
         </div>
 
@@ -429,18 +429,26 @@
                 <p class="admin-note">Scrivi giorno, mese e anno (es. «Sabato 17 Gennaio 2027»): le date passate si segnano da sole come «Conclusa».</p>
 
                 <div v-for="s in sessions" :key="s.key" class="admin-date">
+                    <button type="button" class="date-remove" @click="removePage(s.key)" aria-label="Elimina data" title="Elimina data">
+                        <span class="date-remove-label">Elimina data</span>
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                    </button>
                     <span class="lock-badge" :class="s.blocked ? 'lock-red' : 'lock-green'">{{ s.blocked ? '🔴 Prenotazioni chiuse' : '🟢 Prenotazioni aperte' }}</span>
                     <input class="text-input" :value="s.label" @change="e => updatePageName(s.key, e.target.value)" aria-label="Data della donazione">
                     <label class="admin-check" :class="s.blocked ? 'check-red' : 'check-green'"><input type="checkbox" v-model="blocks[s.key]" @change="updateBlock(s.key)"> Prenotazioni bloccate (per gli utenti)</label>
                     <p class="admin-idonei-line">
-                        Lista idonei: <strong>{{ (idoneiAllCount(s.key)) }}</strong> persone<span v-if="idoneiAllCount(s.key) && idoneiInfo[s.key]" class="admin-idonei-date"> (caricata il {{ formatDate(idoneiInfo[s.key]) }})</span>
+                        📋 Lista idonei: <strong>{{ (idoneiAllCount(s.key)) }}</strong> persone<span v-if="idoneiAllCount(s.key) && idoneiInfo[s.key]" class="admin-idonei-date"> (caricata il {{ formatDate(idoneiInfo[s.key]) }})</span>
                     </p>
-                    <p class="admin-posti">Prenotazioni disponibili: <strong>{{ postiLiberiData(s.key) }}/{{ postiTotali }}</strong></p>
+                    <p class="admin-posti">👤 Prenotazioni disponibili: <strong>{{ postiLiberiData(s.key) }}/{{ postiTotali }}</strong></p>
                     <div class="admin-buttons">
-                        <button type="button" @click="importExcelIdonei(s.key)">📄 Carica lista idonei</button>
-                        <button type="button" class="reset" v-if="idoneiAllCount(s.key)" @click="resetIdoneiList(s.key)">📄 Cancella lista</button>
                         <button type="button" class="btn-dark" @click="adminOpenBookings(s.key)"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Gestisci prenotazioni</button>
-                        <button type="button" class="reset" @click="removePage(s.key)">❌ Rimuovi data</button>
+                        <div class="btn-group">
+                            <span class="btn-group-label">Lista persone idonee</span>
+                            <div class="btn-group-row">
+                                <button type="button" @click="importExcelIdonei(s.key)">📄 Carica lista </button>
+                                <button type="button" class="reset" v-if="idoneiAllCount(s.key)" @click="resetIdoneiList(s.key)">📄 Cancella lista</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <p v-if="!sessions.length" class="admin-note">Nessuna data inserita.</p>
@@ -453,6 +461,24 @@
                            :disabled="sessions.length >= MAX_DATE" @keyup.enter="addPage()">
                     <button type="button" @click="addPage()" :disabled="sessions.length >= MAX_DATE">Aggiungi data</button>
                 </div>
+            </details>
+
+            <details class="admin-block">
+                <summary>🔎 Storico di un donatore</summary>
+                <p class="admin-note">Scrivi la matricola per vedere le date a cui si è prenotato (anche quelle già rimosse). Lo storico parte dalle prenotazioni fatte da ora in poi.</p>
+                <div class="admin-add">
+                    <input class="text-input" type="text" v-model="storicoMatricola" placeholder="Matricola (es. 113)" @keyup.enter="searchStorico()">
+                    <button type="button" @click="searchStorico()">Cerca</button>
+                </div>
+                <template v-if="storicoRisultati">
+                    <p class="admin-note" v-if="!storicoRisultati.length">Nessuna prenotazione nello storico per la matricola {{ storicoCercato }}.</p>
+                    <ul v-else class="history-list">
+                        <li v-for="r in storicoRisultati" :key="r.key" class="history-row">
+                            <span class="history-date">{{ r.label }}</span>
+                            <span class="history-sub">{{ r.fascia }}<template v-if="r.pos"> · Pos. {{ r.pos }}</template><template v-if="r.name"> · {{ r.name }}</template></span>
+                        </li>
+                    </ul>
+                </template>
             </details>
 
             <details class="admin-block">
