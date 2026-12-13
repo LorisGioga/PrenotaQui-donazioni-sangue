@@ -984,6 +984,8 @@ createApp({
       set(ref(db,`h4Texts/${k}`), texts[k]).catch(e => console.error("Errore updateText:", e)); 
     }
     
+    // Interruttore Aperta/Chiusa: sinistra = chiusa (bloccata), destra = aperta
+    function setBlocked(p, valore) { blocks[p] = valore; updateBlock(p); }
     function updateBlock(p) { 
       set(ref(db,`blocks/${p}`), blocks[p]).catch(e => console.error("Errore updateBlock:", e)); 
     }
@@ -1258,7 +1260,7 @@ createApp({
       showPrivacy, quickLinks, updateQuickLink, socialLinks, updateSocialLink,
       isBooking, remaining, posNumber, slotPieno, slotMenuOpen, dateMenuOpen, slotScelta, toggleSlotMenu, toggleDateMenu, pickSlot, pickDate,
       mask, register, login, resetPassword, logout, enterPage, loadBookings, confirmBook, adminLogin, exitAdmin, 
-      updatePageName, updateText, updateBlock, updateSeatsPerSlot, removeBooking, resetAll, exportExcel, 
+      updatePageName, updateText, updateBlock, setBlocked, updateSeatsPerSlot, removeBooking, resetAll, exportExcel, 
       importExcel, handleFileUpload, fileInput, 
       addPage, removePage,
       importExcelIdonei, handleFileUploadIdonei, resetIdoneiList, forceReloadIdonei,
