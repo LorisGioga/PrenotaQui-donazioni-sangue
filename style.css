@@ -3162,7 +3162,7 @@ button.btn-dark:hover {
 
 /* Posti disponibili (admin) */
 .admin-posti {
-    margin: 15px 0;
+    margin: 8px 0;
     font-size: 1.2em;
     color: var(--fidas-dark);
 }
@@ -3321,3 +3321,90 @@ button.btn-dark:hover {
     background: rgba(255,152,0,0.2);
     color: #7c2d12;
 }
+
+/* ===== Admin: interruttore Chiusa / Aperta ===== */
+.state-switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 4px 0 8px;
+}
+
+.sw-lbl {
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: #9ca3af;
+}
+
+.state-switch.is-closed .sw-closed { color: var(--fidas-red); font-weight: 800; }
+.state-switch.is-open .sw-open { color: var(--fidas-green-text); font-weight: 800; }
+
+.admin-block label.sw {
+    position: relative;
+    display: inline-block;
+    width: 60px;
+    height: 20px;
+    margin: 0;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.sw input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+}
+
+.sw-track {
+    position: absolute;
+    inset: 0;
+    background: var(--fidas-red);
+    border-radius: 999px;
+    transition: var(--transition);
+}
+
+.sw-track::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    margin-top: -7.5px;
+    left: 3px;
+    width: 15px;
+    height: 15px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+    transition: var(--transition);
+}
+
+.sw input:checked + .sw-track { background: var(--fidas-green); }
+.sw input:checked + .sw-track::after { transform: translateX(39px); }
+.sw input:focus-visible + .sw-track { outline: 3px solid rgba(74,144,226,0.6); outline-offset: 2px; }
+
+/* ===== Admin: box "Prenotazioni" con interruttore Chiusa / Aperta (compatto, come "Lista persone idonee") ===== */
+.state-box {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 12px;
+    padding: 8px 14px 10px;
+    background: #dfe4e9;
+    border: 1px solid #b0b7c0;
+    border-radius: 12px;
+}
+
+.state-box-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: center;
+    color: #090a0c;
+}
+
+.state-box .state-switch { margin: 0; }
+.state-box .sw-lbl { color: #6b7280; }

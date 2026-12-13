@@ -1,6 +1,40 @@
 <!--=====================================================================-->
 <!--PrenotaQui EVO -->
 <!--====================================================================-->
+<!--Indice (numeri di riga approssimativi: se aggiungi o togli righe, aggiornali) -->
+<!--1- Guida all'uso (sempre visibile, anche nel login) - riga 64 -->
+<!--2- Menu in alto: Home, Le mie Prenotazioni, link, Privacy - riga 76 -->
+<!--3- Menu: lista persone idonee (una voce per data) - riga 83 -->
+<!--4- Menu: Area Riservata (riquadro admin) - riga 93 -->
+<!--5- Pulsante Esci (barra in alto) - riga 103 -->
+<!--6- Pagina login (PRIMA PAGINA) - riga 107 -->
+<!--7- Home: Calendario Donazioni - riga 153 -->
+<!--   7.1- Home: date e prenotazioni (Prelievo di sangue) - riga 184 -->
+<!--   7.2- Home: Prelievo di plasma - riga 210 -->
+<!--   7.3- Home: contatti in fondo (footer e social) - riga 227 -->
+<!--8- Pagina registrazione - riga 248 -->
+<!--9- Lista persone idonee della data scelta - riga 304 -->
+<!--   9.1- Lista idonei: esito, Indietro/Avanti, Aggiorna lista - riga 349 -->
+<!--   9.2- Lista idonei: elenco completo a tendina - riga 373 -->
+<!--10- Le mie Prenotazioni (attuale + Calendar + storico) - riga 405 -->
+<!--11- AREA RISERVATA: pagina impostazioni admin - riga 449 -->
+<!--   11.1- Admin: date delle donazioni (card per data) - riga 460 -->
+<!--   11.2- Admin: Storico di un donatore - riga 501 -->
+<!--   11.3- Admin: Medico e luogo - riga 519 -->
+<!--   11.4- Admin: Pulsanti e link della Home - riga 527 -->
+<!--   11.5- Admin: Plasma e testi (anche Privacy) - riga 541 -->
+<!--   11.6- Admin: Contatti in fondo alla Home - riga 549 -->
+<!--   11.7- Admin: Social (Instagram e Facebook) - riga 564 -->
+<!--   11.8- Admin: Posti per fascia - riga 573 -->
+<!--12- Pagina prenotazione (scelta orario) - riga 579 -->
+<!--   12.1- Prenotazione: La tua prenotazione (+ Calendar) - riga 588 -->
+<!--   12.2- Prenotazione: menu «Seleziona un orario» - riga 626 -->
+<!--   12.3- Prenotazione: Indietro + Prenota - riga 644 -->
+<!--   12.4- Prenotazione: pulsanti admin (Resetta, Scarica, Carica Excel) e posti - riga 651 -->
+<!--   12.5- Prenotazione: elenco prenotazioni (schede telefono + tabella) - riga 661 -->
+<!--13- Finestra messaggi (alert / conferma) - riga 724 -->
+<!--14- Finestra Informativa Privacy - riga 737 -->
+
 
 <!DOCTYPE html>
 <html lang="it">
@@ -27,7 +61,7 @@
      
         <!-- Barra in alto: menu a tendina + Esci (visibili solo dopo il login) -->
         <teleport to="#header-actions">
-            <!-- Guida all'uso: sempre visibile, anche nella pagina di login -->
+            <!-- 1- Guida all'uso: sempre visibile, anche nella pagina di login -->
             <a v-if="GUIDA_URL" class="header-guide" :class="{ 'in-app': view !== 'landing' && view !== 'register' }"
                :href="GUIDA_URL" target="_blank" rel="noopener">
                 <span aria-hidden="true">📖</span><span class="guide-label">Guida</span>
@@ -40,13 +74,13 @@
                     </button>
                     <div class="menu-panel" v-if="menuOpen" role="menu">
                         <button type="button" role="menuitem" @click="goMenu('home')">🏠 Home Prenotazioni</button>
-                        <button type="button" role="menuitem" @click="menuMyBookings()">👤 Le mie prenotazioni</button>
+                        <button type="button" role="menuitem" @click="menuMyBookings()">👤 Le mie Prenotazioni</button>
                         <a v-if="quickLinks.extra.url" role="menuitem" class="menu-link" :href="quickLinks.extra.url" target="_blank" rel="noopener" @click="menuOpen = false">🌐 {{ quickLinks.extra.label || 'Nostro sito web' }}</a>
                         <a v-if="quickLinks.referti.url" role="menuitem" class="menu-link" :href="quickLinks.referti.url" target="_blank" rel="noopener" @click="menuOpen = false">📄 Referti Online</a>
                         <a v-if="GUIDA_URL" role="menuitem" class="menu-link" :href="GUIDA_URL" target="_blank" rel="noopener" @click="menuOpen = false">📖 Guida all'uso del portale</a>
                         <button type="button" role="menuitem" @click="menuOpen = false; showPrivacy = true">🔒 Informativa Privacy</button>
 
-                        <!-- Lista idonei: una voce per ogni data ancora da fare e non bloccata (l'admin le vede tutte) -->
+                        <!--3- Lista idonei: una voce per ogni data ancora da fare e non bloccata (l'admin le vede tutte) -->
                         <div class="menu-sep"></div>
                         <div class="menu-title">Lista persone idonee ed esito</div>
                         <template v-for="s in sessions" :key="'i-' + s.key">
@@ -370,7 +404,7 @@
 
         <!-- LE MIE PRENOTAZIONI: prenotazione attuale + storico -->
         <div v-else-if="view==='myBookings'">
-            <h1 style="margin-bottom:30px">Le mie prenotazioni</h1>
+            <h1 style="margin-bottom:30px">Le mie Prenotazioni</h1>
             <p class="booking-check-label" style="margin-top:20px">Prenotazione attuale:</p>
             <p v-if="myBookingsLoading" class="booking-note" style="margin-left:20px">Controllo in corso…</p>
             <template v-else>
@@ -433,9 +467,11 @@
                         <span class="date-remove-label">Elimina data</span>
                         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                     </button>
-                    <span class="lock-badge" :class="s.blocked ? 'lock-red' : 'lock-green'">{{ s.blocked ? '🔴 Prenotazioni chiuse' : '🟢 Prenotazioni aperte' }}</span>
+                    <div class="state-box" :class="s.blocked ? 'is-closed' : 'is-open'">
+                        <span class="state-box-title">Prenotazioni</span>
+                        <div class="state-switch" :class="s.blocked ? 'is-closed' : 'is-open'"><span class="sw-lbl sw-closed">Chiuse</span><label class="sw"><input type="checkbox" :checked="!s.blocked" @change="setBlocked(s.key, !$event.target.checked)" aria-label="Prenotazioni aperte"><span class="sw-track"></span></label><span class="sw-lbl sw-open">Aperte</span></div>
+                    </div>
                     <input class="text-input" :value="s.label" @change="e => updatePageName(s.key, e.target.value)" aria-label="Data della donazione">
-                    <label class="admin-check" :class="s.blocked ? 'check-red' : 'check-green'"><input type="checkbox" v-model="blocks[s.key]" @change="updateBlock(s.key)"> Prenotazioni bloccate (per gli utenti)</label>
                     <p class="admin-idonei-line">
                         📋 Lista idonei: <strong>{{ (idoneiAllCount(s.key)) }}</strong> persone<span v-if="idoneiAllCount(s.key) && idoneiInfo[s.key]" class="admin-idonei-date"> (caricata il {{ formatDate(idoneiInfo[s.key]) }})</span>
                     </p>
@@ -590,7 +626,7 @@
                 </p>  
                 <div class="dd">
                     <button type="button" class="dd-btn" :disabled="giaPrenotato" @click.stop="toggleSlotMenu()">
-                        <span>{{ slotScelta ? (slotScelta.id===8 ? 'Riserve' : slotScelta.label) : 'Fasce orarie' }}</span>
+                        <span>{{ slotScelta ? (slotScelta.id===8 ? 'Riserve' : slotScelta.label) : 'Seleziona un orario' }}</span>
                         <span aria-hidden="true">▾</span>
                     </button>
                     <ul class="dd-list" v-if="slotMenuOpen">
