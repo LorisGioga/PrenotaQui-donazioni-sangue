@@ -462,29 +462,41 @@
                 <summary>🩸 Date delle donazioni <span class="admin-count">{{ sessions.length }} / {{ MAX_DATE }}</span></summary>
                 <p class="admin-note">Scrivi giorno, mese e anno (es. «Sabato 17 Gennaio 2027»): le date passate si segnano da sole come «Conclusa».</p>
 
-                <div v-for="s in sessions" :key="s.key" class="admin-date">
-                    <button type="button" class="date-remove" @click="removePage(s.key)" aria-label="Elimina data" title="Elimina data">
-                        <span class="date-remove-label">Elimina data</span>
-                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                    </button>
-                    <div class="state-box" :class="s.blocked ? 'is-closed' : 'is-open'">
-                        <span class="state-box-title">Prenotazioni</span>
-                        <div class="state-switch" :class="s.blocked ? 'is-closed' : 'is-open'"><span class="sw-lbl sw-closed">Chiuse</span><label class="sw"><input type="checkbox" :checked="!s.blocked" @change="setBlocked(s.key, !$event.target.checked)" aria-label="Prenotazioni aperte"><span class="sw-track"></span></label><span class="sw-lbl sw-open">Aperte</span></div>
+                <div v-for="s in sessions" :key="s.key" class="admin-date" :class="{ 'is-past': s.passata }">
+                    <!-- Intestazione: data (fascia gialla) + X per eliminare -->
+                    <div class="admin-date-head">
+                        <input class="text-input" :value="s.label" @change="e => updatePageName(s.key, e.target.value)" aria-label="Data della donazione">
+                        <span v-if="s.passata" class="admin-past-tag">Conclusa</span>
+                        <button type="button" class="date-remove" @click="removePage(s.key)" aria-label="Elimina data" title="Elimina data">
+                            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                        </button>
                     </div>
-                    <input class="text-input" :value="s.label" @change="e => updatePageName(s.key, e.target.value)" aria-label="Data della donazione">
-                    <p class="admin-idonei-line">
-                        📋 Lista idonei: <strong>{{ (idoneiAllCount(s.key)) }}</strong> persone<span v-if="idoneiAllCount(s.key) && idoneiInfo[s.key]" class="admin-idonei-date"> (caricata il {{ formatDate(idoneiInfo[s.key]) }})</span>
-                    </p>
-                    <p class="admin-posti">👤 Prenotazioni disponibili: <strong>{{ postiLiberiData(s.key) }}/{{ postiTotali }}</strong></p>
-                    <div class="admin-buttons">
-                        <button type="button" class="btn-dark" @click="adminOpenBookings(s.key)"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Gestisci prenotazioni</button>
-                        <div class="btn-group">
-                            <span class="btn-group-label">Lista persone idonee</span>
-                            <div class="btn-group-row">
-                                <button type="button" @click="importExcelIdonei(s.key)">📄 Carica lista </button>
+
+                    <div class="admin-panels">
+                        <!-- Riquadro sinistro: PRENOTAZIONI -->
+                        <section class="admin-panel">
+                            <h4 class="admin-panel-title"><svg class="panel-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> Prenotazioni</h4>
+                            <div class="admin-panel-body">
+                                <div class="state-switch" :class="s.blocked ? 'is-closed' : 'is-open'"><span class="sw-lbl sw-closed">Chiuse</span><label class="sw"><input type="checkbox" :checked="!s.blocked" @change="setBlocked(s.key, !$event.target.checked)" aria-label="Prenotazioni aperte"><span class="sw-track"></span></label><span class="sw-lbl sw-open">Aperte</span></div>
+                                <p class="admin-posti admin-panel-line"><svg class="panel-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> <span>Posti liberi: <strong>{{ postiLiberiData(s.key) }} su {{ postiTotali }}</strong></span></p>
+                            </div>
+                            <div class="admin-panel-actions">
+                                <button type="button" class="btn-dark" @click="adminOpenBookings(s.key)"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Gestisci prenotazioni</button>
+                            </div>
+                        </section>
+
+                        <!-- Riquadro destro: LISTA PERSONE IDONEE -->
+                        <section class="admin-panel">
+                            <h4 class="admin-panel-title"><svg class="panel-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Lista persone idonee</h4>
+                            <div class="admin-panel-body">
+                                <p class="admin-idonei-line admin-panel-line"><svg class="panel-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> <span><strong>{{ idoneiAllCount(s.key) }}</strong> {{ idoneiAllCount(s.key) === 1 ? 'persona' : 'persone' }}</span></p>
+                                <p v-if="idoneiAllCount(s.key) && idoneiInfo[s.key]" class="admin-idonei-date admin-panel-line"><svg class="panel-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> <span>Caricata il {{ formatDate(idoneiInfo[s.key]) }}</span></p>
+                            </div>
+                            <div class="admin-panel-actions btn-group-row">
+                                <button type="button" @click="importExcelIdonei(s.key)">📄 Carica lista</button>
                                 <button type="button" class="reset" v-if="idoneiAllCount(s.key)" @click="resetIdoneiList(s.key)">📄 Cancella lista</button>
                             </div>
-                        </div>
+                        </section>
                     </div>
                 </div>
                 <p v-if="!sessions.length" class="admin-note">Nessuna data inserita.</p>

@@ -2164,7 +2164,7 @@ details.idonei-details[open] .when-closed {
     margin: 42px 0;
     padding: 16px;
     background: #f7f9fc;
-    border: 3px solid var(--fidas-light-blue);
+    border: 3px solid #b5b8bd;
     border-radius: 12px;
 }
 
@@ -3408,3 +3408,250 @@ button.btn-dark:hover {
 
 .state-box .state-switch { margin: 0; }
 .state-box .sw-lbl { color: #6b7280; }
+
+/* ================================================================= */
+/* EVO: AREA RISERVATA - card data con due riquadri affiancati       */
+/* (Prenotazioni | Lista persone idonee) + fix menu su smartphone    */
+/* ================================================================= */
+
+/* Intestazione card: fascia gialla (data) + X di eliminazione a destra */
+.admin-date-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.admin-date-head .text-input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+}
+
+/* X: grigia, rossa al passaggio del mouse (non più posizionata in assoluto) */
+.admin-date button.date-remove {
+    position: static;
+    flex-shrink: 0;
+    padding: 2px;
+    color: #9ca3af;
+}
+
+.admin-date button.date-remove:hover,
+.admin-date button.date-remove:focus-visible {
+    color: var(--fidas-red);
+}
+
+/* Due riquadri della stessa altezza */
+.admin-panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 14px;
+    align-items: stretch;
+}
+
+.admin-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: #eef0f3;
+    border: 1px solid #c3c9d2;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.admin-panel-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 12px;
+    background: #dfe4e9;
+    color: #090a0c;
+    font-size: 1.05em;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-align: center;
+}
+
+.admin-panel-body {
+    flex: 1 1 auto;   /* spinge i pulsanti in basso: allineati nei due riquadri */
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 18px 12px;
+}
+
+.admin-panel-line {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: auto;
+    margin: 0;
+    font-size: 1.1em;
+    text-align: left;
+}
+
+.admin-panel-line.admin-idonei-date {
+    font-size: 1.05em;
+    font-weight: 400;
+    color: #374151;
+}
+
+.admin-panel-line.admin-idonei-date strong {
+    font-weight: 400;
+}
+
+.panel-ico {
+    flex-shrink: 0;
+    color: var(--fidas-blue);
+}
+
+.admin-panel-body .state-switch {
+    justify-content: center;
+    margin: 0 0 4px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #d3d8de;
+}
+
+.admin-panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 18px 16px;
+}
+
+.admin-panel-actions button {
+    min-height: 44px;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.admin-panel-actions.btn-group-row {
+    display: flex;
+}
+
+.admin-panel-actions.btn-group-row button {
+    flex: 1 1 130px;
+    width: auto;
+    max-width: 240px;
+}
+
+/* Gestisci prenotazioni: pillola nera centrata */
+.admin-panel-actions .btn-dark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    max-width: 320px;
+}
+
+/* Smartphone: riquadri uno sotto l'altro, ~20px di distanza */
+@media screen and (max-width: 700px) {
+    .admin-panels {
+        grid-template-columns: 1fr;
+        gap: clamp(16px, 5vw, 20px);
+    }
+
+    .admin-panel-body {
+        padding: 12px 14px 10px;
+    }
+
+    .admin-panel-actions {
+        padding: 10px 14px 14px;
+    }
+
+    .admin-date-head .text-input {
+        padding: 10px 12px;
+    }
+}
+
+/* ===== Menu a tendina su smartphone: niente più icone tagliate ===== */
+/* Il pannello prima era ancorato al tasto Menu e, con width:max-content, usciva dal bordo
+   sinistro dello schermo (tagliato da overflow-x). Ora si ancora alla barra in alto e occupa
+   la larghezza dello schermo con un piccolo margine. Su PC non cambia nulla. */
+@media screen and (max-width: 600px) {
+    .global-header {
+        position: relative;
+    }
+
+    .header-content,
+    .header-actions,
+    .header-tools,
+    .menu-wrap {
+        position: static;
+    }
+
+    .menu-panel {
+        top: calc(100% + 6px);
+        left: 8px;
+        right: 8px;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        padding: 6px 4px;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    .menu-panel button,
+    .menu-panel a.menu-link {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        padding: 12px 14px;
+        font-size: 0.95rem;
+        line-height: 1.35;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        text-align: left;
+    }
+
+    .menu-admin {
+        margin: 10px 2px 4px;
+        padding: 6px 4px;
+    }
+
+    .menu-panel .menu-title,
+    .menu-empty {
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+}
+
+
+/* ===== Area Riservata: data conclusa, scolorita ma sempre utilizzabile ===== */
+.admin-date.is-past {
+    background: #f3f4f6;
+    border-color: #c5cad1;
+    opacity: 0.7;
+    transition: opacity 0.2s ease;
+}
+
+.admin-date.is-past:hover,
+.admin-date.is-past:focus-within {
+    opacity: 1;
+}
+
+.admin-date.is-past .admin-date-head .text-input {
+    background: #f1eedb;
+    border-color: #b9c3d0;
+    color: #4b5563;
+}
+
+.admin-past-tag {
+    flex-shrink: 0;
+    padding: 4px 12px;
+    background: #d1d5db;
+    color: #4b5563;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
