@@ -2113,6 +2113,7 @@ details.idonei-details[open] .when-closed {
     padding-bottom: 18px;
 }
 
+/* titolo date delle donazioni */
 .admin-block > summary {
     display: flex;
     justify-content: space-between;
@@ -2161,7 +2162,7 @@ details.idonei-details[open] .when-closed {
 
 .admin-date {
     position: relative;
-    margin: 42px 0;
+    margin: 60px 0;
     padding: 16px;
     background: #f7f9fc;
     border: 3px solid #b5b8bd;
@@ -2223,7 +2224,7 @@ details.idonei-details[open] .when-closed {
 /* Area riservata: campi dove si scrive = giallo chiaro */
 .admin-block .text-input {
     background: #fbf5cc;
-    border: 3px solid #4a90e2;
+    border: 3px solid #cdce82;
 }
 
 .admin-block .text-input:focus {
@@ -3654,4 +3655,50 @@ button.btn-dark:hover {
     letter-spacing: 0.04em;
     text-transform: uppercase;
     white-space: nowrap;
+}
+
+/* ===== Area Riservata: titolo "Giornata N" sul bordo superiore della card ===== */
+.admin-date-num {
+    position: absolute;
+    top: -15px;
+    left: 18px;
+    padding: 3px 14px;
+    background: var(--fidas-blue);
+    color: #fff;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    line-height: 1.5;
+}
+
+.admin-date-year {
+    font-weight: 400;
+    opacity: 0.8;
+}
+
+/* data conclusa: titolo grigio come il resto della card */
+.admin-date.is-past .admin-date-num {
+    background: #8d949b;
+}
+
+@media screen and (max-width: 600px) {
+    .admin-date-num {
+        left: 12px;
+        font-size: 0.8rem;
+    }
+}
+
+
+/* ===== Area Riservata: interruttore grigio nelle giornate concluse (resta utilizzabile) ===== */
+.admin-date.is-past .state-switch.is-closed .sw-closed,
+.admin-date.is-past .state-switch.is-open .sw-open {
+    color: #6b7280;
+}
+
+.admin-date.is-past .sw-track,
+.admin-date.is-past .sw input:checked + .sw-track {
+    background: #b5b8bd;
 }

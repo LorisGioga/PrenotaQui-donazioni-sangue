@@ -460,9 +460,11 @@
             <!-- DATE DELLE DONAZIONI -->
             <details class="admin-block" open>
                 <summary>🩸 Date delle donazioni <span class="admin-count">{{ sessions.length }} / {{ MAX_DATE }}</span></summary>
-                <p class="admin-note">Scrivi giorno, mese e anno (es. «Sabato 17 Gennaio 2027»): le date passate si segnano da sole come «Conclusa».</p>
+                <p class="admin-note">Il file Excel degli idonei deve avere le colonne <strong>Matricola</strong> e <strong>Nome</strong> (formato «COGNOME NOME»).</p>
 
                 <div v-for="s in sessions" :key="s.key" class="admin-date" :class="{ 'is-past': s.passata }">
+                    <!-- Titolo: numero della giornata nell'anno (le date sono già in ordine di calendario) -->
+                    <span v-if="s.data" class="admin-date-num">Giornata {{ sessions.filter(x => x.data && x.data.getFullYear() === s.data.getFullYear()).findIndex(x => x.key === s.key) + 1 }}<span class="admin-date-year"> · {{ s.data.getFullYear() }}</span></span>
                     <!-- Intestazione: data (fascia gialla) + X per eliminare -->
                     <div class="admin-date-head">
                         <input class="text-input" :value="s.label" @change="e => updatePageName(s.key, e.target.value)" aria-label="Data della donazione">
@@ -502,10 +504,10 @@
                 <p v-if="!sessions.length" class="admin-note">Nessuna data inserita.</p>
 
                 <input ref="fileInputIdonei" type="file" accept=".xlsx" @change="handleFileUploadIdonei" style="display:none">
-                <p class="admin-note">Il file Excel degli idonei deve avere le colonne <strong>Matricola</strong> e <strong>Nome</strong> (formato «COGNOME NOME»).</p>
+                <p class="admin-note">Scrivi sempre giorno, mese e anno (es. «16 Gennaio 2027»): le date passate si segnano da sole come «Conclusa».</p>
 
                 <div class="admin-add">
-                    <input class="text-input" type="text" v-model="newPageName" placeholder="Nuova data (es. Sabato 17 Gennaio 2027)"
+                    <input class="text-input" type="text" v-model="newPageName" placeholder="Nuova Data  (es. «16 Gennaio 2027»)"
                            :disabled="sessions.length >= MAX_DATE" @keyup.enter="addPage()">
                     <button type="button" @click="addPage()" :disabled="sessions.length >= MAX_DATE">Aggiungi data</button>
                 </div>
